@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>아일랜드 크래프트</title>
+<style>
+  :root {
+    --panel-bg: rgba(15, 23, 42, 0.92);
+    --panel-border: rgba(148, 163, 184, 0.25);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --green: #4ade80;
+    --purple: #a78bfa;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0c4a6e;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
+    color: #f8fafc;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* 로그인 / 로비 화면 */
+  #auth-screen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at top, rgba(14, 116, 144, 0.88), rgba(15, 23, 42, 0.97));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  .auth-card {
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 20px;
+    padding: 20px;
+    width: 100%;
+    max-width: 560px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+  }
+  .top-meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .badge {
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #7dd3fc;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .badge.gold {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: var(--gold);
+  }
+  h1.game-title {
+    font-size: clamp(24px, 5.5vw, 38px);
+    font-weight: 900;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+    margin-bottom: 16px;
+    line-height: 1.45;
+  }
+  .login-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .login-input {
+    flex: 1;
+    background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #fff;
+    padding: 11px 13px;
+    border-radius: 12px;
+    font-size: 14px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .btn-main {
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #fff;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-main.green { background: linear-gradient(135deg, #16a34a, #15803d); }
+  .btn-main.gold { background: linear-gradient(135deg, #d97706, #b45309); }
+  .btn-main.purple { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+
+  .lobby-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .room-list-box {
+    background: rgba(2, 6, 23, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 14px;
+    padding: 12px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .room-list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+  .room-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .room-item:last-child { margin-bottom: 0; }
+
+  /* 상단 HUD */
+  #hud-top {
+    position: fixed;
+    top: calc(8px + var(--safe-top));
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .hud-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .pill {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(8px);
+    padding: 5px 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .icon-btn {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    color: #fff;
+    padding: 6px 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .icon-btn:active { transform: scale(0.95); background: rgba(56, 189, 248, 0.3); }
+  .icon-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.25); }
+
+  /* 핫바 */
+  #hotbar {
+    position: fixed;
+    bottom: calc(10px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 5px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    padding: 6px;
+    border-radius: 14px;
+    z-index: 25;
+    max-width: 96vw;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #hotbar::-webkit-scrollbar { display: none; }
+  .slot {
+    min-width: 48px;
+    height: 48px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .slot.selected {
+    border-color: var(--gold);
+    background: rgba(251, 191, 36, 0.18);
+  }
+  .slot .emoji { font-size: 20px; line-height: 1.1; }
+  .slot .label { font-size: 9px; color: #cbd5e1; margin-top: 2px; white-space: nowrap; }
+  .slot .count {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--gold);
+  }
+
+  /* 모바일 컨트롤러 */
+  #mobile-controls {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 22;
+    display: none;
+  }
+  #mobile-controls.visible { display: block; }
+  #joy-zone {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 46vw;
+    height: 44vh;
+    pointer-events: auto;
+  }
+  #joy-base {
+    position: absolute;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    transform: translate(-50%, -50%);
+    display: none;
+    pointer-events: none;
+  }
+  #joy-stick {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(56, 189, 248, 0.88);
+    border: 2px solid #fff;
+    transform: translate(-50%, -50%);
+  }
+
+  #pad-right {
+    position: absolute;
+    right: calc(14px + var(--safe-right));
+    bottom: calc(14px + var(--safe-bottom));
+    width: 168px;
+    height: 168px;
+    pointer-events: none;
+  }
+  .pad-btn {
+    position: absolute;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.86);
+    border: 2px solid rgba(148, 163, 184, 0.45);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    pointer-events: auto;
+  }
+  .pad-btn:active { transform: scale(0.9); background: rgba(56, 189, 248, 0.45); }
+  .pad-btn.primary {
+    width: 68px;
+    height: 68px;
+    right: 0;
+    bottom: 0;
+    background: rgba(2, 132, 199, 0.92);
+    border-color: #7dd3fc;
+    font-size: 15px;
+  }
+  .pad-btn.btn-rot { left: 10px; bottom: 8px; }
+  .pad-btn.btn-craft { right: 8px; top: 10px; }
+  .pad-btn.btn-sleep { left: 18px; top: 24px; background: rgba(124, 58, 237, 0.85); border-color: #c4b5fd; }
+
+  @media (max-width: 768px) {
+    .pill { padding: 4px 7px; font-size: 11px; border-radius: 8px; }
+    .icon-btn { padding: 5px 7px; font-size: 11px; min-height: 34px; border-radius: 8px; }
+    .btn-label { display: none; }
+    #hotbar { bottom: calc(184px + var(--safe-bottom)); max-width: 94vw; }
+    .slot { min-width: 44px; height: 44px; }
+    .modal-backdrop { align-items: flex-end; padding: 0; }
+    .modal-box {
+      max-width: 100%;
+      max-height: 76vh;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      padding-bottom: var(--safe-bottom);
+    }
+  }
+
+  /* 모달 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 700px;
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .modal-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(148,163,184,0.2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-header h2 { font-size: 16px; font-weight: 800; }
+  .close-btn {
+    background: rgba(248, 113, 113, 0.2);
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    color: #fca5a5;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    padding: 8px 14px 0;
+    overflow-x: auto;
+    border-bottom: 1px solid rgba(148,163,184,0.15);
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: #94a3b8;
+    padding: 8px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    padding: 11px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-info h4 { font-size: 14px; margin-bottom: 3px; }
+  .card-info p { font-size: 12px; color: #94a3b8; line-height: 1.38; }
+  .card-cost { font-size: 11px; color: var(--gold); margin-top: 4px; font-weight: 700; }
+  .btn-group-inline { display: flex; gap: 6px; flex-shrink: 0; }
+  .action-btn {
+    background: #0284c7;
+    border: none;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 38px;
+  }
+  .action-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+  .action-btn.gold { background: #d97706; }
+  .action-btn.green { background: #16a34a; }
+  .action-btn.purple { background: #7c3aed; }
+
+  textarea.code-box, input.url-box {
+    width: 100%;
+    background: #020617;
+    color: #e2e8f0;
+    border: 1px solid rgba(148,163,184,0.3);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 12px;
+    font-family: monospace;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  textarea.code-box { height: 95px; }
+
+  #toast {
+    position: fixed;
+    top: calc(76px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid var(--gold);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 80;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    max-width: 92vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #toast.show { opacity: 1; }
+
+  #fishing-bar {
+    position: fixed;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--panel-bg);
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    padding: 16px 20px;
+    text-align: center;
+    z-index: 70;
+    display: none;
+    width: min(300px, 88vw);
+  }
+  .fish-track {
+    width: 100%;
+    height: 22px;
+    background: #1e293b;
+    border-radius: 11px;
+    position: relative;
+    overflow: hidden;
+    margin: 12px 0;
+  }
+  .fish-zone {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: rgba(74, 222, 128, 0.45);
+    border-left: 2px solid #4ade80;
+    border-right: 2px solid #4ade80;
+  }
+  .fish-cursor {
+    position: absolute;
+    top: 0;
+    width: 8px;
+    height: 100%;
+    background: #fbbf24;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- 로그인 & Google 시트 연동 멀티 방장 로비 -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="top-meta-bar">
+      <span class="badge gold" id="visitor-badge">👁️ 누적 방문자: 불러오는 중...</span>
+      <span class="badge" id="sheet-status-badge">☁️ 시트 상태 확인 중</span>
+    </div>
+
+    <h1 class="game-title">🏝️ 아일랜드 크래프트</h1>
+    <p class="subtitle">모든 방 코드·섬 데이터·방문자 수가 Google 시트에 자동 저장됩니다.<br>로그인 후 내 방 목록에서 방을 선택해 이어하세요.</p>
+
+    <div class="login-row">
+      <input type="text" class="login-input" id="login-username" placeholder="닉네임(계정 ID) 입력 (예: 섬지기)" maxlength="16">
+      <button class="btn-main green" onclick="loginUser()">로그인</button>
+    </div>
+
+    <div class="lobby-grid">
+      <button class="btn-main green" onclick="createMultiRoom()">👑 멀티 방 생성 (방장)</button>
+      <button class="btn-main" onclick="startSingleIsland()">🌱 싱글 섬 시작</button>
+      <button class="btn-main gold" onclick="openJoinRoomModal()">🔑 방 코드로 입장</button>
+      <button class="btn-main purple" onclick="openSheetConfigModal()">📊 Google 시트 URL 설정</button>
+    </div>
+
+    <div class="room-list-box">
+      <div class="room-list-header">
+        <span id="my-rooms-title">📋 내(방장) 소유 방 코드 목록</span>
+        <button class="action-btn" style="padding:4px 8px; min-height:26px; font-size:11px;" onclick="refreshMyRoomsFromSheet()">🔄 시트 새로고침</button>
+      </div>
+      <div id="my-rooms-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 상단 HUD -->
+<div id="hud-top" style="display:none;">
+  <div class="hud-group">
+    <div class="pill" id="hud-day">📅 1일차 · 🌸 봄</div>
+    <div class="pill" id="hud-weather">☀️ 08:00</div>
+    <div class="pill" id="hud-coin">💰 150 G</div>
+    <div class="pill" id="hud-rating">⭐ 1.0</div>
+    <div class="pill" id="hud-stamina">⚡ 100</div>
+    <div class="pill" id="hud-room">👑 #000000</div>
+  </div>
+  <div class="hud-group">
+    <button class="icon-btn" onclick="openModal('craft')">🔨<span class="btn-label">제작/강화</span></button>
+    <button class="icon-btn" onclick="openModal('build')">🏠<span class="btn-label">건축/자동화</span></button>
+    <button class="icon-btn" onclick="openModal('market')">⛵<span class="btn-label">무역/창고</span></button>
+    <button class="icon-btn" onclick="openModal('bag')">🎒<span class="btn-label">가방/시트저장</span></button>
+    <button class="icon-btn" onclick="sleepNextDay()">🌙<span class="btn-label">취침</span></button>
+    <button class="icon-btn" onclick="adjustZoom(0.15)">➕</button>
+    <button class="icon-btn" onclick="adjustZoom(-0.15)">➖</button>
+    <button class="icon-btn" id="btn-mobile-toggle" onclick="toggleMobilePad()">🎮</button>
+    <button class="icon-btn" onclick="leaveToLobby()">🚪<span class="btn-label">로비</span></button>
+  </div>
+</div>
+
+<!-- 퀵 슬롯 -->
+<div id="hotbar" style="display:none;"></div>
+
+<!-- 모바일 조이스틱 & 액션 버튼 -->
+<div id="mobile-controls">
+  <div id="joy-zone">
+    <div id="joy-base"><div id="joy-stick"></div></div>
+  </div>
+  <div id="pad-right">
+    <button class="pad-btn btn-sleep" onclick="sleepNextDay()">🌙<span style="font-size:8px">취침</span></button>
+    <button class="pad-btn btn-craft" onclick="openModal('craft')">🔨<span style="font-size:8px">제작</span></button>
+    <button class="pad-btn btn-rot" onclick="rotatePlacement()">🔄<span style="font-size:8px">회전</span></button>
+    <button class="pad-btn primary" onclick="performAction(0)">⚡<span style="font-size:9px">행동</span></button>
+  </div>
+</div>
+
+<!-- 낚시 미니게임 -->
+<div id="fishing-bar">
+  <div style="font-weight:800; font-size:14px;">🎣 입질! 초록 구간에서 누르세요!</div>
+  <div class="fish-track">
+    <div class="fish-zone" id="fish-zone"></div>
+    <div class="fish-cursor" id="fish-cursor"></div>
+  </div>
+  <button class="action-btn green" style="width:100%;" onclick="catchFishAttempt()">낚아채기! (Space)</button>
+</div>
+
+<!-- 통합 모달 -->
+<div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 id="modal-title">메뉴</h2>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="tab-bar" id="modal-tabs"></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   1. Google 시트 웹 앱 URL 설정 (여기에 배포 URL을 직접 넣으세요)
+   ========================================================= */
+const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzSp6zdNKYNivm2Xr6MC-7EK1cGsxv8C3_KLM1vL94r93XxNbalIYrKrDI4m9Y3prAttA/exec"; // 예: "https://script.google.com/macros/s/AKfycb.../exec"
+
+const MAP_W = 44;
+const MAP_H = 34;
+const TILE_SIZE = 44;
+
+const STORAGE_KEYS = {
+  USER: 'ic_user_v4',
+  ROOMS: 'ic_rooms_v4',
+  VISITORS: 'ic_visitors_v4',
+  SHEET_URL: 'ic_sheet_url_v4'
+};
+
+const SEASONS = [
+  { name: '봄', icon: '🌸', grass: '#4ade80', grass2: '#22c55e' },
+  { name: '여름', icon: '🌻', grass: '#22c55e', grass2: '#16a34a' },
+  { name: '가을', icon: '🍁', grass: '#eab308', grass2: '#ca8a04' },
+  { name: '겨울', icon: '❄️', grass: '#e2e8f0', grass2: '#cbd5e1' }
+];
+
+const TOOL_TIERS = ['나무', '돌', '철', '황금', '다이아', '미스릴'];
+const TOOL_NAMES = { axe: '도끼', pickaxe: '곡괭이', hoe: '괭이', rod: '낚싯대' };
+
+const HOUSE_TIERS = [
+  { name: '낡은 텐트', cost: {}, rating: 0.4, staminaBonus: 0 },
+  { name: '통나무 오두막', cost: { wood: 25, stone: 12 }, rating: 1.0, staminaBonus: 25 },
+  { name: '목조 전원주택', cost: { plank: 20, brick: 18, coin: 250 }, rating: 1.8, staminaBonus: 60 },
+  { name: '석조 2층 저택', cost: { plank: 40, iron_bar: 16, brick: 35, coin: 950 }, rating: 2.8, staminaBonus: 105 },
+  { name: '황금 별장', cost: { gold_bar: 16, dia_cut: 8, gear: 12, coin: 3200 }, rating: 3.9, staminaBonus: 160 },
+  { name: '천공의 미스릴 성채', cost: { mithril: 12, battery: 8, ancient: 6, coin: 9500 }, rating: 5.0, staminaBonus: 250 }
+];
+
+const CROPS = {
+  turnip:  { name: '순무', emoji: '🥬', seedPrice: 15, sell: 42, growDays: 2 },
+  wheat:   { name: '황금밀', emoji: '🌾', seedPrice: 25, sell: 72, growDays: 3 },
+  berry:   { name: '딸기', emoji: '🍓', seedPrice: 48, sell: 145, growDays: 4 },
+  pumpkin: { name: '왕호박', emoji: '🎃', seedPrice: 90, sell: 295, growDays: 5 },
+  g_apple: { name: '황금사과', emoji: '🍎', seedPrice: 220, sell: 790, growDays: 6 }
+};
+
+const MARKET_SHOP_ITEMS = [
+  { key: 'wood', name: '목재 5개', emoji: '🪵', price: 35, qty: 5, desc: '건축과 공방 제작의 기본 목재' },
+  { key: 'hardwood', name: '단단한 원목 3개', emoji: '🌳', price: 65, qty: 3, desc: '고급 목재 가공 및 건축용' },
+  { key: 'stone', name: '돌덩이 5개', emoji: '🪨', price: 40, qty: 5, desc: '벽돌과 기초 설비 재료' },
+  { key: 'iron_ore', name: '철광석 3개', emoji: '🪨', price: 75, qty: 3, desc: '철 주괴와 자동화 기계 핵심 광석' },
+  { key: 'gold_ore', name: '금광석 2개', emoji: '🪙', price: 130, qty: 2, desc: '고급 설비 및 별장 건설 재료' },
+  { key: 'dia_ore', name: '다이아 원석 1개', emoji: '💎', price: 180, qty: 1, desc: '세공 다이아 및 정밀 기어 재료' },
+  { key: 'ancient', name: '고대 파편 1개', emoji: '🏺', price: 420, qty: 1, desc: '전설 등급 제작 및 제단 건설용 유물' },
+  { key: 'stew', name: '해물 스튜 2개', emoji: '🍲', price: 160, qty: 2, desc: '즉시 체력 +85 회복 (핫바에서 사용)' },
+  { key: 'landfill', name: '매립토 5개', emoji: '🟫', price: 90, qty: 5, desc: '바다 타일을 메워 섬 땅을 넓힘' },
+  { key: 'canal', name: '수로 굴착기 5개', emoji: '💧', price: 90, qty: 5, desc: '땅을 파서 연못/수로를 만듦' }
+];
+
+const ITEMS = {
+  wood:       { name: '목재', emoji: '🪵', sell: 7 },
+  hardwood:   { name: '단단한 원목', emoji: '🌳', sell: 20 },
+  stone:      { name: '돌덩이', emoji: '🪨', sell: 8 },
+  iron_ore:   { name: '철광석', emoji: '🪨', sell: 24 },
+  gold_ore:   { name: '금광석', emoji: '🪙', sell: 60 },
+  dia_ore:    { name: '다이아 원석', emoji: '💎', sell: 150 },
+  ancient:    { name: '고대 파편', emoji: '🏺', sell: 340 },
+  berry_wild: { name: '산딸기', emoji: '🍒', sell: 12, food: 18 },
+  fish:       { name: '싱싱한 생선', emoji: '🐟', sell: 38, food: 30 },
+  rare_fish:  { name: '황금 잉어', emoji: '🐠', sell: 190, food: 70 },
+  plank:      { name: '가공 판자', emoji: '🪜', sell: 26 },
+  brick:      { name: '붉은 벽돌', emoji: '🧱', sell: 30 },
+  iron_bar:   { name: '철 주괴', emoji: '🔩', sell: 82 },
+  gold_bar:   { name: '금 주괴', emoji: '🥇', sell: 205 },
+  dia_cut:    { name: '세공 다이아', emoji: '💠', sell: 510 },
+  gear:       { name: '정밀 기어', emoji: '⚙️', sell: 280 },
+  battery:    { name: '태양광 배터리', emoji: '🔋', sell: 550 },
+  mithril:    { name: '미스릴 주괴', emoji: '🔮', sell: 1450 },
+  stew:       { name: '해물 스튜', emoji: '🍲', sell: 120, food: 85 },
+  elixir:     { name: '활력 엘릭서', emoji: '🧪', sell: 220, food: 150 },
+  landfill:   { name: '매립토', emoji: '🟫', sell: 15 },
+  canal:      { name: '수로 굴착기', emoji: '💧', sell: 15 }
+};
+
+const RECIPES = {
+  plank:   { name: '가공 판자 x2', emoji: '🪜', out: 'plank', qty: 2, cost: { wood: 4 } },
+  brick:   { name: '붉은 벽돌 x2', emoji: '🧱', out: 'brick', qty: 2, cost: { stone: 4 } },
+  iron_bar:{ name: '철 주괴 x1', emoji: '🔩', out: 'iron_bar', qty: 1, cost: { iron_ore: 3, wood: 2 } },
+  gold_bar:{ name: '금 주괴 x1', emoji: '🥇', out: 'gold_bar', qty: 1, cost: { gold_ore: 3, stone: 3 } },
+  dia_cut: { name: '세공 다이아 x1', emoji: '💠', out: 'dia_cut', qty: 1, cost: { dia_ore: 2, iron_bar: 1 } },
+  gear:    { name: '정밀 기어 x1', emoji: '⚙️', out: 'gear', qty: 1, cost: { iron_bar: 2, plank: 3 } },
+  battery: { name: '태양광 배터리 x1', emoji: '🔋', out: 'battery', qty: 1, cost: { gold_bar: 2, gear: 2 } },
+  mithril: { name: '미스릴 주괴 x1', emoji: '🔮', out: 'mithril', qty: 1, cost: { ancient: 2, gold_bar: 2, dia_cut: 1 } },
+  stew:    { name: '해물 스튜 x1', emoji: '🍲', out: 'stew', qty: 1, cost: { fish: 2, berry_wild: 2 } },
+  elixir:  { name: '활력 엘릭서 x1', emoji: '🧪', out: 'elixir', qty: 1, cost: { rare_fish: 1, gold_ore: 1 } }
+};
+
+const STRUCTURES = {
+  sprinkler1: { name: '기본 스프링클러', emoji: '💦', desc: '매일 아침 주변 3x3 밭에 자동 물주기', cost: { iron_bar: 3, stone: 12 }, rating: 0.15 },
+  sprinkler2: { name: '고급 스프링클러', emoji: '🌊', desc: '매일 아침 주변 5x5 밭에 자동 물주기', cost: { gold_bar: 3, gear: 2 }, rating: 0.3 },
+  harvester:  { name: '자동 수확 드론', emoji: '🤖', desc: '다 자란 작물을 자동 수확해 창고로 전송', cost: { iron_bar: 5, gear: 3, coin: 300 }, rating: 0.4 },
+  auto_wood:  { name: '자동 벌목 제재기', emoji: '🪚', desc: '매 시간 목재와 원목을 자동 생산', cost: { plank: 15, iron_bar: 6, gear: 2 }, rating: 0.45 },
+  auto_mine:  { name: '심층 자동 채굴기', emoji: '⛏️', desc: '매 시간 돌·철·금·다이아 원석 자동 채굴', cost: { brick: 15, gold_bar: 5, gear: 4 }, rating: 0.55 },
+  solar:      { name: '태양광 발전 패널', emoji: '☀️', desc: '모든 자동화 설비 생산량 +25% (중첩)', cost: { gold_bar: 4, battery: 2, dia_cut: 1 }, rating: 0.6 },
+  warehouse:  { name: '중앙 물류 창고', emoji: '📦', desc: '자동화 생산품을 모아 일괄 수령/판매', cost: { plank: 12, stone: 15 }, rating: 0.25 },
+  lamp:       { name: '정원 가로등', emoji: '🏮', desc: '밤에 주변을 밝히고 섬 평판 상승', cost: { wood: 6, iron_ore: 2 }, rating: 0.08 },
+  fountain:   { name: '대리석 분수대', emoji: '⛲', desc: '아름다운 조경 건축물 (평판 상승)', cost: { brick: 14, gold_bar: 2, coin: 250 }, rating: 0.35 },
+  altar:      { name: '고대 수호신 제단', emoji: '🗿', desc: '전설 기념비 (평판 +1.0)', cost: { ancient: 4, mithril: 3, dia_cut: 4 }, rating: 1.0 }
+};
+
+/* =========================================================
+   2. Google 시트 완전 동기화 & 방장/방 코드 관리
+   ========================================================= */
+let currentUser = '';
+let state = null;
+let canvas, ctx;
+let zoom = 1.1;
+let isMobilePad = false;
+let activeModal = null;
+let currentTab = '';
+let selectedHotbar = 0;
+let placementRot = 0;
+let lastTime = 0;
+let lastHourTick = 0;
+let autoSyncTimer = 0;
+let fishingState = { active: false, pos: 0, dir: 1, zoneStart: 0.35, zoneWidth: 0.24 };
+const keys = {};
+const joyInput = { x: 0, y: 0, active: false, touchId: null, originX: 0, originY: 0 };
+
+function getSheetUrl() {
+  return (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_GOOGLE_SHEET_URL || '').trim();
+}
+
+async function postToGoogleSheet(action, payload) {
+  const url = getSheetUrl();
+  if (!url) return null;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action,
+        user: currentUser || '익명',
+        timestamp: new Date().toISOString(),
+        payload
+      })
+    });
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function getFromGoogleSheet(paramsObj) {
+  const url = getSheetUrl();
+  if (!url) return null;
+  try {
+    const query = new URLSearchParams(paramsObj).toString();
+    const res = await fetch(`${url}?${query}`);
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function initVisitors() {
+  const todayKey = new Date().toISOString().slice(0, 10);
+  let v = { total: 1, todayDate: todayKey, todayCount: 1 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.VISITORS));
+    if (saved && typeof saved.total === 'number') {
+      v.total = saved.total + 1;
+      v.todayCount = saved.todayDate === todayKey ? (saved.todayCount || 0) + 1 : 1;
+    }
+  } catch (e) {}
+
+  const sheetRes = await postToGoogleSheet('visit', v);
+  if (sheetRes && sheetRes.ok && typeof sheetRes.total === 'number') {
+    v.total = sheetRes.total;
+    v.todayCount = sheetRes.todayCount || v.todayCount;
+  }
+  localStorage.setItem(STORAGE_KEYS.VISITORS, JSON.stringify(v));
+  document.getElementById('visitor-badge').textContent = `👁️ 누적 방문자: ${v.total}명 · 오늘: ${v.todayCount}명`;
+}
+
+function getLocalRooms() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.ROOMS)) || {}; }
+  catch (e) { return {}; }
+}
+
+async function saveRoomEverywhere(roomState, showMsg = false) {
+  if (!roomState || !roomState.roomCode) return;
+  roomState.updatedAt = new Date().toLocaleString('ko-KR');
+
+  // 1) 로컬 캐시 저장
+  const rooms = getLocalRooms();
+  rooms[roomState.roomCode] = roomState;
+  localStorage.setItem(STORAGE_KEYS.ROOMS, JSON.stringify(rooms));
+
+  // 2) Google 시트에 전체 상태 JSON 포함 영구 저장
+  const res = await postToGoogleSheet('save_room', {
+    roomCode: roomState.roomCode,
+    host: roomState.host,
+    day: roomState.day,
+    coin: roomState.coin,
+    rating: calculateIslandRating(roomState),
+    updatedAt: roomState.updatedAt,
+    stateJson: JSON.stringify(roomState)
+  });
+
+  if (showMsg) {
+    if (res && res.ok) showToast(`☁️ Google 시트에 방 #${roomState.roomCode} 전체 데이터 저장 완료!`);
+    else if (getSheetUrl()) showToast('⚠️ 시트 응답 지연 (로컬 백업 완료)');
+    else showToast(`💾 방 #${roomState.roomCode} 저장 완료 (시트 URL 설정 시 클라우드 동기화)`);
+  }
+}
+
+async function loginUser() {
+  const input = document.getElementById('login-username');
+  const name = (input.value || '').trim();
+  if (!name) {
+    showToast('⚠️ 로그인할 닉네임(계정 ID)을 입력하세요.');
+    return;
+  }
+  currentUser = name;
+  localStorage.setItem(STORAGE_KEYS.USER, currentUser);
+  postToGoogleSheet('login', { user: currentUser });
+  showToast(`👋 ${currentUser}님 로그인! Google 시트에서 내 방 목록을 불러옵니다...`);
+  await refreshMyRoomsFromSheet();
+}
+
+async function refreshMyRoomsFromSheet() {
+  const container = document.getElementById('my-rooms-list');
+  const titleEl = document.getElementById('my-rooms-title');
+  const hostName = currentUser || '섬지기';
+  titleEl.textContent = `📋 ${hostName}님(방장) 소유 방 코드 목록`;
+  container.innerHTML = `<div style="color:#94a3b8; font-size:12px; padding:8px;">⏳ Google 시트에서 방 목록 조회 중...</div>`;
+
+  const localRooms = Object.values(getLocalRooms()).filter(r => r.host === hostName);
+  const mergedMap = {};
+  for (const lr of localRooms) mergedMap[lr.roomCode] = lr;
+
+  if (getSheetUrl()) {
+    const res = await getFromGoogleSheet({ action: 'get_rooms', host: hostName });
+    if (res && res.ok && Array.isArray(res.rooms)) {
+      for (const sr of res.rooms) {
+        if (!mergedMap[sr.roomCode] || (sr.day >= (mergedMap[sr.roomCode].day || 0))) {
+          mergedMap[sr.roomCode] = { ...mergedMap[sr.roomCode], ...sr };
+        }
+      }
+    }
+  }
+
+  const list = Object.values(mergedMap);
+  titleEl.textContent = `📋 ${hostName}님(방장) 소유 방 코드 목록 (${list.length}개)`;
+
+  if (!list.length) {
+    container.innerHTML = `<div style="color:#94a3b8; font-size:12px; padding:8px;">소유한 방이 없습니다. [👑 멀티 방 생성]을 눌러 새 방을 만드세요!</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(r => `
+    <div class="room-item">
+      <div>
+        <strong>#${r.roomCode}</strong> · ${r.day}일차 · 💰${(r.coin || 0).toLocaleString()}G · ⭐${Number(r.rating || calculateIslandRating(r)).toFixed(1)}
+        <div style="font-size:10px; color:#94a3b8;">${r.updatedAt || 'Google 시트 기록'}</div>
+      </div>
+      <div class="btn-group-inline">
+        <button class="action-btn green" onclick="joinRoomByCode('${r.roomCode}')">이어하기</button>
+        <button class="action-btn" onclick="copyRoomCode('${r.roomCode}')">복사</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function copyRoomCode(code) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => showToast(`📋 방 코드 #${code} 복사 완료!`));
+  }
+}
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+async function createMultiRoom() {
+  if (!currentUser) {
+    currentUser = '방장_' + Math.floor(100 + Math.random() * 899);
+    localStorage.setItem(STORAGE_KEYS.USER, currentUser);
+    document.getElementById('login-username').value = currentUser;
+  }
+  const code = generateRoomCode();
+  state = createInitialState('multi', code, currentUser);
+  await saveRoomEverywhere(state, true);
+  enterGameScreen();
+}
+
+async function startSingleIsland() {
+  if (!currentUser) {
+    currentUser = '섬지기';
+    localStorage.setItem(STORAGE_KEYS.USER, currentUser);
+  }
+  const code = 'S' + generateRoomCode().slice(0, 5);
+  state = createInitialState('single', code, currentUser);
+  await saveRoomEverywhere(state, false);
+  enterGameScreen();
+  showToast(`🌱 싱글 섬 #${code} 시작!`);
+}
+
+function openJoinRoomModal() {
+  activeModal = 'joinroom';
+  document.getElementById('modal-backdrop').classList.add('open');
+  document.getElementById('modal-title').textContent = '🔑 방 코드로 입장 / 이어하기';
+  document.getElementById('modal-tabs').innerHTML = '';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="card" style="flex-direction:column; align-items:stretch;">
+      <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">Google 시트에 저장된 6자리 방 코드를 입력하세요.</p>
+      <input type="text" class="url-box" id="join-code-input" placeholder="예: A7K9M2" maxlength="10" style="text-transform:uppercase; margin-bottom:10px;">
+      <button class="action-btn green" onclick="joinRoomByCode(document.getElementById('join-code-input').value)">방 불러오기 & 입장</button>
+    </div>
+  `;
+}
+
+async function joinRoomByCode(rawCode) {
+  const code = (rawCode || '').trim().toUpperCase();
+  if (!code) return;
+  showToast(`⏳ 방 #${code} 데이터를 불러오는 중...`);
+
+  let loadedState = null;
+
+  // 1) Google 시트에서 최신 전체 데이터 조회
+  if (getSheetUrl()) {
+    const res = await getFromGoogleSheet({ action: 'load_room', roomCode: code });
+    if (res && res.ok && res.stateJson) {
+      try { loadedState = JSON.parse(res.stateJson); } catch (e) {}
+    }
+  }
+
+  // 2) 시트에 없거나 오프라인이면 로컬 캐시 확인
+  if (!loadedState) {
+    const localRooms = getLocalRooms();
+    if (localRooms[code] && localRooms[code].tiles) {
+      loadedState = JSON.parse(JSON.stringify(localRooms[code]));
+    }
+  }
+
+  if (!loadedState || !loadedState.tiles) {
+    showToast(`❌ 방 코드 #${code} 의 저장 데이터를 찾을 수 없습니다.`);
+    return;
+  }
+
+  state = loadedState;
+  if (!state.regenBonus) state.regenBonus = 0;
+  closeModal();
+  enterGameScreen();
+  const roleLabel = state.host === currentUser ? '👑 방장' : '👥 참여자';
+  showToast(`${roleLabel}로 방 #${code} (${state.day}일차) 복원 완료!`);
+}
+
+function openSheetConfigModal() {
+  activeModal = 'sheet';
+  document.getElementById('modal-backdrop').classList.add('open');
+  document.getElementById('modal-title').textContent = '📊 Google 시트 데이터베이스 URL 설정';
+  document.getElementById('modal-tabs').innerHTML = '';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="card" style="flex-direction:column; align-items:stretch;">
+      <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">Apps Script 웹 앱 배포 URL을 입력하면 방문자 수, 로그인, 방 목록, 모든 섬 데이터가 Google 시트에 저장됩니다.</p>
+      <input type="text" class="url-box" id="sheet-url-input" value="${getSheetUrl()}" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:10px;">
+      <div class="btn-group-inline">
+        <button class="action-btn green" onclick="saveSheetUrl()">URL 저장 및 시트 동기화</button>
+      </div>
+    </div>
+  `;
+}
+
+async function saveSheetUrl() {
+  const url = (document.getElementById('sheet-url-input').value || '').trim();
+  localStorage.setItem(STORAGE_KEYS.SHEET_URL, url);
+  updateSheetBadge();
+  closeModal();
+  await initVisitors();
+  await refreshMyRoomsFromSheet();
+  showToast('☁️ Google 시트 연결 및 목록 동기화 완료!');
+}
+
+function updateSheetBadge() {
+  const badge = document.getElementById('sheet-status-badge');
+  badge.textContent = getSheetUrl() ? '☁️ Google 시트 DB 연결됨' : '⚠️ 시트 URL 미설정 (로컬 백업)';
+}
+
+/* =========================================================
+   3. 월드 생성 & 일일 자원 재생성
+   ========================================================= */
+function createInitialState(mode, roomCode, hostName) {
+  const tiles = [];
+  const objects = {};
+  const cx = Math.floor(MAP_W / 2);
+  const cy = Math.floor(MAP_H / 2);
+
+  for (let y = 0; y < MAP_H; y++) {
+    const row = [];
+    for (let x = 0; x < MAP_W; x++) {
+      const dx = (x - cx) / (MAP_W * 0.42);
+      const dy = (y - cy) / (MAP_H * 0.40);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > 1.02) row.push('water');
+      else if (dist > 0.86) row.push('sand');
+      else row.push('grass');
+    }
+    tiles.push(row);
+  }
+
+  for (let y = cy + 6; y < MAP_H - 2; y++) {
+    if (tiles[y][cx] === 'water') tiles[y][cx] = 'dock';
+  }
+
+  const players = [
+    { id: 1, name: hostName || 'P1', x: cx * TILE_SIZE + 22, y: cy * TILE_SIZE + 22, dirX: 0, dirY: 1, color: '#38bdf8', swing: 0 }
+  ];
+  if (mode === 'multi') {
+    players.push({ id: 2, name: 'P2', x: (cx + 1) * TILE_SIZE + 22, y: cy * TILE_SIZE + 22, dirX: 0, dirY: 1, color: '#f472b6', swing: 0 });
+  }
+
+  const s = {
+    mode,
+    roomCode,
+    host: hostName || '섬지기',
+    day: 1,
+    timeMinutes: 480,
+    weather: 'sunny',
+    coin: 150,
+    stamina: 100,
+    maxStamina: 100,
+    regenBonus: 0,
+    prestige: 0,
+    endingSeen: false,
+    houseLevel: 0,
+    housePos: { x: cx - 1, y: cy - 3 },
+    tools: { axe: 0, pickaxe: 0, hoe: 0, rod: 0 },
+    inv: { wood: 12, stone: 8, berry_wild: 3, landfill: 3, canal: 2 },
+    seeds: { turnip: 5, wheat: 3 },
+    autoStorage: {},
+    autoSell: false,
+    tiles,
+    objects,
+    players,
+    targetTile: { x: cx, y: cy + 1 }
+  };
+
+  regenerateDailyResources(s, 28);
+  return s;
+}
+
+function regenerateDailyResources(targetState, spawnCount = 16) {
+  const cx = Math.floor(MAP_W / 2);
+  const cy = Math.floor(MAP_H / 2);
+  let spawned = 0;
+
+  for (let attempt = 0; attempt < spawnCount * 8 && spawned < spawnCount; attempt++) {
+    const rx = 2 + Math.floor(Math.random() * (MAP_W - 4));
+    const ry = 2 + Math.floor(Math.random() * (MAP_H - 4));
+    const key = `${rx},${ry}`;
+    if (targetState.tiles[ry][rx] !== 'grass') continue;
+    if (targetState.objects[key]) continue;
+    if (Math.abs(rx - cx) <= 2 && Math.abs(ry - cy) <= 2) continue;
+
+    const r = Math.random();
+    const dayFactor = Math.min(1, (targetState.day + targetState.prestige * 3) / 25);
+
+    if (r < 0.34) targetState.objects[key] = { type: 'tree', hp: 3 };
+    else if (r < 0.44) targetState.objects[key] = { type: 'hard_tree', hp: 6 };
+    else if (r < 0.68) targetState.objects[key] = { type: 'rock', hp: 3 };
+    else if (r < 0.80) targetState.objects[key] = { type: 'iron_rock', hp: 5 };
+    else if (r < 0.89 && dayFactor > 0.08) targetState.objects[key] = { type: 'gold_rock', hp: 7 };
+    else if (r < 0.95 && dayFactor > 0.2) targetState.objects[key] = { type: 'dia_rock', hp: 9 };
+    else targetState.objects[key] = { type: 'bush', hp: 1 };
+    spawned++;
+  }
+  return spawned;
+}
+
+/* =========================================================
+   4. 초기화 & 화면 전환
+   ========================================================= */
+window.onload = async () => {
+  canvas = document.getElementById('gameCanvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    if (window.innerWidth <= 480 && zoom > 1.0) zoom = 0.95;
+  });
+
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 768) {
+    isMobilePad = true;
+  }
+
+  const savedUser = localStorage.getItem(STORAGE_KEYS.USER);
+  if (savedUser) {
+    currentUser = savedUser;
+    document.getElementById('login-username').value = savedUser;
+  }
+
+  updateSheetBadge();
+  await initVisitors();
+  await refreshMyRoomsFromSheet();
+  setupInputs();
+  requestAnimationFrame(gameLoop);
+};
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+function enterGameScreen() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('hud-top').style.display = 'flex';
+  document.getElementById('hotbar').style.display = 'flex';
+  updateMobilePadVisibility();
+  renderHotbar();
+  updateHUD();
+}
+
+async function leaveToLobby() {
+  if (state) await saveRoomEverywhere(state, false);
+  state = null;
+  document.getElementById('hud-top').style.display = 'none';
+  document.getElementById('hotbar').style.display = 'none';
+  document.getElementById('mobile-controls').classList.remove('visible');
+  document.getElementById('auth-screen').style.display = 'flex';
+  await refreshMyRoomsFromSheet();
+}
+
+function toggleMobilePad() {
+  isMobilePad = !isMobilePad;
+  updateMobilePadVisibility();
+}
+
+function updateMobilePadVisibility() {
+  const pad = document.getElementById('mobile-controls');
+  const btn = document.getElementById('btn-mobile-toggle');
+  if (isMobilePad) {
+    pad.classList.add('visible');
+    btn.classList.add('active');
+  } else {
+    pad.classList.remove('visible');
+    btn.classList.remove('active');
+  }
+}
+
+function adjustZoom(delta) {
+  zoom = Math.max(0.65, Math.min(2.0, Math.round((zoom + delta) * 100) / 100));
+}
+
+/* =========================================================
+   5. 입력 시스템
+   ========================================================= */
+function setupInputs() {
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (!state || activeModal) {
+      if (e.code === 'Escape' && activeModal) closeModal();
+      return;
+    }
+    if (fishingState.active && e.code === 'Space') {
+      e.preventDefault();
+      catchFishAttempt();
+      return;
+    }
+    if (e.code === 'Space') { e.preventDefault(); performAction(0); }
+    if (e.code === 'KeyR') rotatePlacement();
+    if (e.code === 'Enter' && state.players[1]) { e.preventDefault(); performAction(1); }
+    if (e.code.startsWith('Digit')) {
+      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      if (idx >= 0 && idx < 9) { selectedHotbar = idx; renderHotbar(); }
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!state || activeModal) return;
+    const rect = canvas.getBoundingClientRect();
+    const p1 = state.players[0];
+    const camX = p1.x - canvas.width / (2 * zoom);
+    const camY = p1.y - canvas.height / (2 * zoom);
+    const tx = Math.floor(((e.clientX - rect.left) / zoom + camX) / TILE_SIZE);
+    const ty = Math.floor(((e.clientY - rect.top) / zoom + camY) / TILE_SIZE);
+    if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
+      state.targetTile = { x: tx, y: ty };
+      const px = Math.floor(p1.x / TILE_SIZE);
+      const py = Math.floor(p1.y / TILE_SIZE);
+      if (Math.abs(tx - px) <= 2 && Math.abs(ty - py) <= 2) performAction(0, tx, ty);
+    }
+  });
+
+  const joyZone = document.getElementById('joy-zone');
+  const joyBase = document.getElementById('joy-base');
+  const joyStick = document.getElementById('joy-stick');
+
+  joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyInput.active = true;
+    joyInput.touchId = t.identifier;
+    joyInput.originX = t.clientX;
+    joyInput.originY = t.clientY;
+    joyBase.style.left = t.clientX + 'px';
+    joyBase.style.top = t.clientY + 'px';
+    joyBase.style.display = 'block';
+    joyStick.style.transform = 'translate(-50%, -50%)';
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === joyInput.touchId) {
+        const maxR = 42;
+        let dx = t.clientX - joyInput.originX;
+        let dy = t.clientY - joyInput.originY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        joyStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        joyInput.x = dx / maxR;
+        joyInput.y = dy / maxR;
+      }
+    }
+  }, { passive: false });
+
+  const endJoy = e => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyInput.touchId) {
+        joyInput.active = false;
+        joyInput.touchId = null;
+        joyInput.x = 0;
+        joyInput.y = 0;
+        joyBase.style.display = 'none';
+      }
+    }
+  };
+  joyZone.addEventListener('touchend', endJoy);
+  joyZone.addEventListener('touchcancel', endJoy);
+}
+
+/* =========================================================
+   6. 핫바 & 액션
+   ========================================================= */
+function getHotbarList() {
+  const list = [
+    { id: 'tool_auto', emoji: '⚒️', label: '만능도구', count: '' },
+    { id: 'hoe', emoji: '🌾', label: '경작/물', count: '' },
+    { id: 'rod', emoji: '🎣', label: '낚싯대', count: '' },
+    { id: 'demolish', emoji: '🪏', label: '철거삽', count: '' }
+  ];
+  for (const [k, v] of Object.entries(state.seeds)) {
+    if (v > 0) list.push({ id: 'seed:' + k, emoji: CROPS[k].emoji, label: CROPS[k].name, count: v });
+  }
+  for (const [k, v] of Object.entries(state.inv)) {
+    if (v > 0 && STRUCTURES[k]) list.push({ id: 'struct:' + k, emoji: STRUCTURES[k].emoji, label: STRUCTURES[k].name.slice(0, 4), count: v });
+  }
+  if ((state.inv.landfill || 0) > 0) list.push({ id: 'terra:landfill', emoji: '🟫', label: '매립토', count: state.inv.landfill });
+  if ((state.inv.canal || 0) > 0) list.push({ id: 'terra:canal', emoji: '💧', label: '수로굴착', count: state.inv.canal });
+  for (const [k, v] of Object.entries(state.inv)) {
+    if (v > 0 && ITEMS[k] && ITEMS[k].food) list.push({ id: 'food:' + k, emoji: ITEMS[k].emoji, label: ITEMS[k].name, count: v });
+  }
+  return list;
+}
+
+function renderHotbar() {
+  if (!state) return;
+  const bar = document.getElementById('hotbar');
+  const list = getHotbarList();
+  if (selectedHotbar >= list.length) selectedHotbar = 0;
+  bar.innerHTML = list.map((item, idx) => `
+    <div class="slot ${idx === selectedHotbar ? 'selected' : ''}" onclick="selectSlot(${idx})">
+      <div class="emoji">${item.emoji}</div>
+      <div class="label">${item.label}</div>
+      ${item.count !== '' ? `<div class="count">${item.count}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function selectSlot(idx) {
+  selectedHotbar = idx;
+  renderHotbar();
+  const item = getHotbarList()[idx];
+  if (item && item.id.startsWith('food:')) eatFood(item.id.split(':')[1]);
+}
+
+function rotatePlacement() {
+  placementRot = (placementRot + 1) % 4;
+  showToast(`🔄 배치 방향 회전: ${['남', '서', '북', '동'][placementRot]}`);
+}
+
+function eatFood(key) {
+  if ((state.inv[key] || 0) <= 0) return;
+  state.inv[key]--;
+  const heal = ITEMS[key].food || 20;
+  state.stamina = Math.min(state.maxStamina, state.stamina + heal);
+  showToast(`${ITEMS[key].emoji} ${ITEMS[key].name} 섭취! 체력 +${heal}`);
+  renderHotbar();
+  updateHUD();
+}
+
+function getFrontTile(player) {
+  const px = Math.floor(player.x / TILE_SIZE);
+  const py = Math.floor(player.y / TILE_SIZE);
+  return {
+    x: Math.max(0, Math.min(MAP_W - 1, px + Math.round(player.dirX))),
+    y: Math.max(0, Math.min(MAP_H - 1, py + Math.round(player.dirY)))
+  };
+}
+
+function consumeStamina(amt) {
+  if (state.stamina < amt) {
+    showToast('😫 체력이 부족합니다! 취침하거나 음식을 드세요.');
+    return false;
+  }
+  state.stamina -= amt;
+  return true;
+}
+
+function performAction(playerIdx, overrideX, overrideY) {
+  if (!state || fishingState.active) return;
+  const p = state.players[playerIdx] || state.players[0];
+  p.swing = 1.0;
+
+  const front = (overrideX !== undefined) ? { x: overrideX, y: overrideY } : getFrontTile(p);
+  state.targetTile = front;
+  const key = `${front.x},${front.y}`;
+  const tile = state.tiles[front.y][front.x];
+  const obj = state.objects[key];
+
+  if (Math.abs(front.x - state.housePos.x) <= 1 && Math.abs(front.y - state.housePos.y) <= 1) {
+    sleepNextDay();
+    return;
+  }
+  if (obj && obj.type === 'warehouse') {
+    openModal('market', 'warehouse');
+    return;
+  }
+
+  const hotbar = getHotbarList();
+  const sel = hotbar[selectedHotbar] || hotbar[0];
+
+  if (sel.id.startsWith('food:')) { eatFood(sel.id.split(':')[1]); return; }
+  if (sel.id === 'demolish' && obj && STRUCTURES[obj.type]) {
+    delete state.objects[key];
+    addInv(obj.type, 1);
+    showToast(`🪏 ${STRUCTURES[obj.type].name} 회수 완료`);
+    renderHotbar();
+    return;
+  }
+  if (sel.id === 'terra:landfill' && tile === 'water') {
+    if (!consumeStamina(2)) return;
+    state.inv.landfill--;
+    state.tiles[front.y][front.x] = 'grass';
+    showToast('🟫 바다를 매립해 섬 땅을 확장했습니다!');
+    renderHotbar(); updateHUD(); return;
+  }
+  if (sel.id === 'terra:canal' && (tile === 'grass' || tile === 'sand') && !obj) {
+    if (!consumeStamina(2)) return;
+    state.inv.canal--;
+    state.tiles[front.y][front.x] = 'water';
+    showToast('💧 수로/연못을 굴착했습니다!');
+    renderHotbar(); updateHUD(); return;
+  }
+  if (sel.id.startsWith('struct:')) {
+    const sKey = sel.id.split(':')[1];
+    if ((tile === 'grass' || tile === 'sand') && !obj) {
+      state.inv[sKey]--;
+      state.objects[key] = { type: sKey, rot: placementRot };
+      showToast(`🏗️ ${STRUCTURES[sKey].name} 설치 완료!`);
+      renderHotbar(); updateHUD();
+    } else showToast('❌ 빈 땅에만 설치할 수 있습니다.');
+    return;
+  }
+  if (sel.id.startsWith('seed:')) {
+    const cKey = sel.id.split(':')[1];
+    if (obj && obj.type === 'farmland' && !obj.crop) {
+      state.seeds[cKey]--;
+      obj.crop = cKey;
+      obj.stage = 0;
+      if (state.weather === 'rain') obj.watered = true;
+      showToast(`🌱 ${CROPS[cKey].name} 씨앗을 심었습니다!`);
+      renderHotbar(); return;
+    }
+  }
+  if (obj && obj.type === 'farmland' && obj.crop && obj.stage >= CROPS[obj.crop].growDays) {
+    const cInfo = CROPS[obj.crop];
+    const bonus = Math.random() < 0.25 ? 2 : 1;
+    addInv(obj.crop, bonus);
+    showToast(`🧺 ${cInfo.emoji} ${cInfo.name} ${bonus}개 수확!`);
+    obj.crop = null; obj.stage = 0; obj.watered = false;
+    updateHUD(); return;
+  }
+  if (sel.id === 'rod' || tile === 'water') {
+    if (tile === 'water' || tile === 'dock') {
+      if (!consumeStamina(3)) return;
+      startFishing(); updateHUD(); return;
+    }
+  }
+  if (sel.id === 'hoe') {
+    if (!obj && tile === 'grass') {
+      if (!consumeStamina(2)) return;
+      state.objects[key] = { type: 'farmland', crop: null, stage: 0, watered: state.weather === 'rain' };
+      showToast('🌾 밭을 갈았습니다!'); updateHUD(); return;
+    } else if (obj && obj.type === 'farmland' && !obj.watered) {
+      if (!consumeStamina(1)) return;
+      obj.watered = true;
+      showToast('💧 밭에 물을 주었습니다!'); updateHUD(); return;
+    }
+  }
+  if (obj) {
+    if (obj.type === 'bush') {
+      addInv('berry_wild', 2); delete state.objects[key];
+      showToast('🍒 산딸기 2개 채집!'); renderHotbar(); return;
+    }
+    if (obj.type === 'tree' || obj.type === 'hard_tree') {
+      if (!consumeStamina(2)) return;
+      obj.hp -= (1 + state.tools.axe);
+      if (obj.hp <= 0) {
+        delete state.objects[key];
+        addInv('wood', obj.type === 'hard_tree' ? 5 : 3);
+        if (obj.type === 'hard_tree') addInv('hardwood', 2);
+        showToast('🪵 나무를 베어 목재를 획득했습니다!');
+      } else showToast(`🪓 쿵! (남은 내구도: ${obj.hp})`);
+      updateHUD(); return;
+    }
+    if (['rock', 'iron_rock', 'gold_rock', 'dia_rock'].includes(obj.type)) {
+      if (!consumeStamina(2)) return;
+      obj.hp -= (1 + state.tools.pickaxe);
+      if (obj.hp <= 0) {
+        delete state.objects[key];
+        addInv('stone', 3);
+        if (obj.type === 'iron_rock') addInv('iron_ore', 2);
+        if (obj.type === 'gold_rock') addInv('gold_ore', 2);
+        if (obj.type === 'dia_rock') { addInv('dia_ore', 1); if (Math.random() < 0.35) addInv('ancient', 1); }
+        showToast('⛏️ 광석을 채굴했습니다!');
+      } else showToast(`⛏️ 캉! (남은 내구도: ${obj.hp})`);
+      updateHUD(); return;
+    }
+  }
+  if (!obj && tile === 'grass' && sel.id === 'tool_auto') {
+    if (!consumeStamina(2)) return;
+    state.objects[key] = { type: 'farmland', crop: null, stage: 0, watered: state.weather === 'rain' };
+    showToast('🌾 밭을 갈았습니다!'); updateHUD();
+  }
+}
+
+function addInv(key, count) { state.inv[key] = (state.inv[key] || 0) + count; }
+
+/* =========================================================
+   7. 낚시 · 일일 재생성 · 자동화 · 섬 평가
+   ========================================================= */
+function startFishing() {
+  fishingState.active = true; fishingState.pos = 0; fishingState.dir = 1;
+  fishingState.zoneWidth = Math.min(0.45, 0.22 + state.tools.rod * 0.04);
+  fishingState.zoneStart = 0.2 + Math.random() * (0.6 - fishingState.zoneWidth);
+  const z = document.getElementById('fish-zone');
+  z.style.left = (fishingState.zoneStart * 100) + '%';
+  z.style.width = (fishingState.zoneWidth * 100) + '%';
+  document.getElementById('fishing-bar').style.display = 'block';
+}
+
+function catchFishAttempt() {
+  if (!fishingState.active) return;
+  fishingState.active = false;
+  document.getElementById('fishing-bar').style.display = 'none';
+  const hit = fishingState.pos >= fishingState.zoneStart && fishingState.pos <= (fishingState.zoneStart + fishingState.zoneWidth);
+  if (hit) {
+    const rareChance = (state.weather === 'rain' ? 0.35 : 0.15) + state.tools.rod * 0.05;
+    if (Math.random() < rareChance) { addInv('rare_fish', 1); showToast('🐠 대어 성공! 황금 잉어 획득!'); }
+    else { addInv('fish', 1); showToast('🐟 싱싱한 생선 획득!'); }
+    renderHotbar();
+  } else showToast('💦 아깝다! 물고기가 도망갔습니다.');
+}
+
+function calculateIslandRating(target = state) {
+  if (!target) return 1.0;
+  let score = HOUSE_TIERS[target.houseLevel || 0].rating;
+  for (const obj of Object.values(target.objects || {})) {
+    if (STRUCTURES[obj.type]) score += STRUCTURES[obj.type].rating;
+    if (obj.type === 'farmland' && obj.crop) score += 0.03;
+  }
+  score += (target.prestige || 0) * 0.5;
+  return Math.min(5.0, Math.round(score * 10) / 10);
+}
+
+function runHourlyAutomation() {
+  let solarCount = 0, woodMachines = 0, mineMachines = 0;
+  for (const obj of Object.values(state.objects)) {
+    if (obj.type === 'solar') solarCount++;
+    if (obj.type === 'auto_wood') woodMachines++;
+    if (obj.type === 'auto_mine') mineMachines++;
+  }
+  const mult = 1 + solarCount * 0.25;
+  if (woodMachines > 0) {
+    storeAutoItem('wood', Math.ceil(woodMachines * 2 * mult));
+    if (Math.random() < 0.4) storeAutoItem('hardwood', Math.ceil(woodMachines * mult));
+  }
+  if (mineMachines > 0) {
+    storeAutoItem('stone', Math.ceil(mineMachines * 2 * mult));
+    if (Math.random() < 0.55) storeAutoItem('iron_ore', Math.ceil(mineMachines * mult));
+    if (Math.random() < 0.25) storeAutoItem('gold_ore', 1);
+    if (Math.random() < 0.12) storeAutoItem('dia_ore', 1);
+  }
+}
+
+function storeAutoItem(key, count) {
+  if (state.autoSell) state.coin += (ITEMS[key]?.sell || CROPS[key]?.sell || 10) * count;
+  else state.autoStorage[key] = (state.autoStorage[key] || 0) + count;
+}
+
+async function sleepNextDay() {
+  state.day++;
+  state.timeMinutes = 420;
+  state.maxStamina = 100 + HOUSE_TIERS[state.houseLevel].staminaBonus;
+  state.stamina = state.maxStamina;
+  state.weather = Math.random() < 0.28 ? 'rain' : 'sunny';
+
+  const sprinklers = [], harvesters = [];
+  for (const [k, obj] of Object.entries(state.objects)) {
+    const [x, y] = k.split(',').map(Number);
+    if (obj.type === 'sprinkler1') sprinklers.push({ x, y, r: 1 });
+    if (obj.type === 'sprinkler2') sprinklers.push({ x, y, r: 2 });
+    if (obj.type === 'harvester') harvesters.push({ x, y, r: 3 });
+  }
+
+  let harvestedAuto = 0;
+  for (const [k, obj] of Object.entries(state.objects)) {
+    if (obj.type === 'farmland') {
+      const [x, y] = k.split(',').map(Number);
+      if (state.weather === 'rain') obj.watered = true;
+      for (const sp of sprinklers) if (Math.abs(x - sp.x) <= sp.r && Math.abs(y - sp.y) <= sp.r) obj.watered = true;
+      if (obj.crop) {
+        obj.stage += obj.watered ? 1.5 : 0.7;
+        obj.watered = (state.weather === 'rain');
+        if (obj.stage >= CROPS[obj.crop].growDays) {
+          if (harvesters.some(h => Math.abs(x - h.x) <= h.r && Math.abs(y - h.y) <= h.r)) {
+            storeAutoItem(obj.crop, 1);
+            obj.crop = null; obj.stage = 0; harvestedAuto++;
+          }
+        }
+      }
+    }
+  }
+
+  const spawned = regenerateDailyResources(state, 16 + (state.regenBonus || 0) * 6);
+  updateHUD();
+  if (activeModal) renderModalTab(currentTab);
+
+  // 매일 아침 Google 시트에 자동 저장
+  saveRoomEverywhere(state, false);
+
+  const rating = calculateIslandRating(state);
+  if (rating >= 5.0 && !state.endingSeen) {
+    state.endingSeen = true;
+    showToast('🎉 섬 평점 ★★★★★ 5.0 달성! 명예 승급 해금!');
+  } else {
+    showToast(`🌅 ${state.day}일차 아침! 자원 ${spawned}개 재생성 & 시트 자동 저장${harvestedAuto ? ` · 드론 수확 ${harvestedAuto}` : ''}`);
+  }
+}
+
+/* =========================================================
+   8. 모달 UI
+   ========================================================= */
+function openModal(type, defaultTab) {
+  activeModal = type;
+  const backdrop = document.getElementById('modal-backdrop');
+  const title = document.getElementById('modal-title');
+  const tabs = document.getElementById('modal-tabs');
+  backdrop.classList.add('open');
+
+  if (type === 'craft') {
+    title.textContent = '🔨 도구 강화 · 제련 · 요리 & 재생성';
+    tabs.innerHTML = `
+      <button class="tab-btn active" onclick="renderModalTab('tools', this)">⚒️ 도구/재생</button>
+      <button class="tab-btn" onclick="renderModalTab('smelt', this)">🔥 제련/공방</button>
+      <button class="tab-btn" onclick="renderModalTab('cook', this)">🍳 요리</button>
+    `;
+    renderModalTab(defaultTab || 'tools');
+  } else if (type === 'build') {
+    title.textContent = '🏠 집 증축 · 자동화 설비 · 조경';
+    tabs.innerHTML = `
+      <button class="tab-btn active" onclick="renderModalTab('house', this)">🏰 집 증축</button>
+      <button class="tab-btn" onclick="renderModalTab('auto', this)">🤖 자동화</button>
+      <button class="tab-btn" onclick="renderModalTab('decor', this)">⛲ 조경/기념비</button>
+    `;
+    renderModalTab(defaultTab || 'house');
+  } else if (type === 'market') {
+    title.textContent = '⛵ 상인 무역선 · 물류 창고 · 섬 평가';
+    tabs.innerHTML = `
+      <button class="tab-btn active" onclick="renderModalTab('buy', this)">🛒 무역선 구매</button>
+      <button class="tab-btn" onclick="renderModalTab('sell', this)">💰 판매</button>
+      <button class="tab-btn" onclick="renderModalTab('warehouse', this)">📦 자동화 창고</button>
+      <button class="tab-btn" onclick="renderModalTab('rating', this)">⭐ 섬 평가</button>
+    `;
+    renderModalTab(defaultTab || 'buy');
+  } else if (type === 'bag') {
+    title.textContent = '🎒 가방 & Google 시트 방 저장 관리';
+    tabs.innerHTML = `
+      <button class="tab-btn active" onclick="renderModalTab('inv', this)">🎒 보유 아이템</button>
+      <button class="tab-btn" onclick="renderModalTab('room_save', this)">☁️ 시트 저장/방 정보</button>
+    `;
+    renderModalTab(defaultTab || 'inv');
+  }
+}
+
+function closeModal() {
+  activeModal = null;
+  document.getElementById('modal-backdrop').classList.remove('open');
+  renderHotbar();
+  updateHUD();
+}
+
+function canAfford(cost) {
+  if (!cost) return true;
+  for (const [k, v] of Object.entries(cost)) {
+    if (k === 'coin') { if (state.coin < v) return false; }
+    else if ((state.inv[k] || 0) < v) return false;
+  }
+  return true;
+}
+
+function payCost(cost) {
+  if (!cost) return;
+  for (const [k, v] of Object.entries(cost)) {
+    if (k === 'coin') state.coin -= v;
+    else state.inv[k] -= v;
+  }
+}
+
+function formatCost(cost) {
+  return Object.entries(cost).map(([k, v]) => {
+    if (k === 'coin') return `💰 ${v}G`;
+    const name = ITEMS[k]?.name || CROPS[k]?.name || k;
+    return `${ITEMS[k]?.emoji || ''} ${name} ${v}`;
+  }).join(' · ');
+}
+
+function renderModalTab(tab, btnEl) {
+  currentTab = tab;
+  if (btnEl) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btnEl.classList.add('active');
+  }
+  const body = document.getElementById('modal-body');
+
+  if (tab === 'tools') {
+    let html = Object.entries(TOOL_NAMES).map(([tKey, tName]) => {
+      const lv = state.tools[tKey];
+      const isMax = lv >= TOOL_TIERS.length - 1;
+      const cost = {};
+      if (!isMax) {
+        cost.wood = 8 + lv * 8;
+        if (lv >= 2) cost.iron_ore = lv * 3;
+        if (lv >= 3) cost.gold_ore = (lv - 2) * 3;
+        if (lv >= 4) cost.dia_ore = 2;
+        if (lv >= 5) cost.ancient = 2;
+      }
+      return `
+        <div class="card">
+          <div class="card-info">
+            <h4>${tName} (${TOOL_TIERS[lv]} · Lv.${lv + 1})</h4>
+            <p>${isMax ? '최고 등급 달성!' : `다음 등급: ${TOOL_TIERS[lv + 1]}`}</p>
+            ${!isMax ? `<div class="card-cost">${formatCost(cost)}</div>` : ''}
+          </div>
+          <button class="action-btn" ${isMax || !canAfford(cost) ? 'disabled' : ''} onclick="upgradeTool('${tKey}')">${isMax ? 'MAX' : '강화'}</button>
+        </div>
+      `;
+    }).join('');
+
+    const regenCost = { wood: 15 + (state.regenBonus || 0) * 10, stone: 15 + (state.regenBonus || 0) * 10, coin: 150 + (state.regenBonus || 0) * 180 };
+    html += `
+      <div class="card">
+        <div class="card-info">
+          <h4>🌿 일일 자원 재생성 강화 (Lv.${(state.regenBonus || 0) + 1})</h4>
+          <p>매일 아침 재생성 수량: ${16 + (state.regenBonus || 0) * 6}개</p>
+          <div class="card-cost">${formatCost(regenCost)}</div>
+        </div>
+        <button class="action-btn green" ${!canAfford(regenCost) ? 'disabled' : ''} onclick="upgradeRegen()">강화</button>
+      </div>
+    `;
+    body.innerHTML = html;
+  } else if (tab === 'smelt') {
+    const keys = ['plank', 'brick', 'iron_bar', 'gold_bar', 'dia_cut', 'gear', 'battery', 'mithril'];
+    body.innerHTML = keys.map(k => {
+      const r = RECIPES[k];
+      return `<div class="card"><div class="card-info"><h4>${r.emoji} ${r.name}</h4><div class="card-cost">${formatCost(r.cost)}</div></div><button class="action-btn" ${!canAfford(r.cost) ? 'disabled' : ''} onclick="craftRecipe('${k}')">제작</button></div>`;
+    }).join('');
+  } else if (tab === 'cook') {
+    body.innerHTML = ['stew', 'elixir'].map(k => {
+      const r = RECIPES[k];
+      return `<div class="card"><div class="card-info"><h4>${r.emoji} ${r.name}</h4><p>체력 +${ITEMS[r.out].food} 회복</p><div class="card-cost">${formatCost(r.cost)}</div></div><button class="action-btn green" ${!canAfford(r.cost) ? 'disabled' : ''} onclick="craftRecipe('${k}')">요리</button></div>`;
+    }).join('');
+  } else if (tab === 'house') {
+    const cur = HOUSE_TIERS[state.houseLevel];
+    const next = HOUSE_TIERS[state.houseLevel + 1];
+    body.innerHTML = `
+      <div class="card">
+        <div class="card-info">
+          <h4>🏠 현재: ${cur.name} (Lv.${state.houseLevel + 1})</h4>
+          <p>최대 체력: ${state.maxStamina} · 기본 평점: ${cur.rating.toFixed(1)}</p>
+          ${next ? `<p style="margin-top:6px;">다음: <strong>${next.name}</strong> (체력 +${next.staminaBonus})</p><div class="card-cost">${formatCost(next.cost)}</div>` : `<p style="color:var(--gold); margin-top:6px;">최고 단계 완성!</p>`}
+        </div>
+        ${next ? `<button class="action-btn gold" ${!canAfford(next.cost) ? 'disabled' : ''} onclick="upgradeHouse()">증축</button>` : ''}
+      </div>
+    `;
+  } else if (tab === 'auto' || tab === 'decor') {
+    const keys = tab === 'auto'
+      ? ['sprinkler1', 'sprinkler2', 'harvester', 'auto_wood', 'auto_mine', 'solar', 'warehouse']
+      : ['lamp', 'fountain', 'altar'];
+    body.innerHTML = keys.map(k => {
+      const s = STRUCTURES[k];
+      return `<div class="card"><div class="card-info"><h4>${s.emoji} ${s.name} (보유: ${state.inv[k] || 0})</h4><p>${s.desc} · 평점 +${s.rating}</p><div class="card-cost">${formatCost(s.cost)}</div></div><button class="action-btn" ${!canAfford(s.cost) ? 'disabled' : ''} onclick="buildStructure('${k}')">제작</button></div>`;
+    }).join('');
+  } else if (tab === 'buy') {
+    let html = Object.entries(CROPS).map(([cKey, c]) => `
+      <div class="card">
+        <div class="card-info">
+          <h4>${c.emoji} ${c.name} 씨앗 (보유: ${state.seeds[cKey] || 0})</h4>
+          <p>${c.growDays}일 성장 · 판매가 ${c.sell}G</p>
+          <div class="card-cost">💰 ${c.seedPrice}G</div>
+        </div>
+        <div class="btn-group-inline">
+          <button class="action-btn green" ${state.coin < c.seedPrice ? 'disabled' : ''} onclick="buySeed('${cKey}', 1)">1개</button>
+          <button class="action-btn gold" ${state.coin < c.seedPrice * 5 ? 'disabled' : ''} onclick="buySeed('${cKey}', 5)">5개</button>
+        </div>
+      </div>
+    `).join('');
+    html += MARKET_SHOP_ITEMS.map((m, idx) => `
+      <div class="card">
+        <div class="card-info">
+          <h4>${m.emoji} ${m.name}</h4>
+          <p>${m.desc}</p>
+          <div class="card-cost">💰 ${m.price}G</div>
+        </div>
+        <button class="action-btn" ${state.coin < m.price ? 'disabled' : ''} onclick="buyMarketItem(${idx})">구매</button>
+      </div>
+    `).join('');
+    body.innerHTML = html;
+  } else if (tab === 'sell') {
+    const sellable = [];
+    for (const [k, v] of Object.entries(state.inv)) if (v > 0 && ITEMS[k] && !STRUCTURES[k]) sellable.push({ key: k, name: ITEMS[k].name, emoji: ITEMS[k].emoji, count: v, unitPrice: ITEMS[k].sell });
+    for (const [k, v] of Object.entries(state.inv)) if (v > 0 && CROPS[k]) sellable.push({ key: k, name: CROPS[k].name, emoji: CROPS[k].emoji, count: v, unitPrice: CROPS[k].sell });
+    body.innerHTML = sellable.length ? sellable.map(item => `
+      <div class="card">
+        <div class="card-info"><h4>${item.emoji} ${item.name} x${item.count}</h4><p>개당 ${item.unitPrice}G (전량 ${item.unitPrice * item.count}G)</p></div>
+        <div class="btn-group-inline">
+          <button class="action-btn" onclick="sellItem('${item.key}', 1)">1개</button>
+          <button class="action-btn gold" onclick="sellItem('${item.key}', ${item.count})">전량</button>
+        </div>
+      </div>
+    `).join('') : '<p style="color:#94a3b8; text-align:center; padding:16px;">판매할 아이템이 없습니다.</p>';
+  } else if (tab === 'warehouse') {
+    const entries = Object.entries(state.autoStorage).filter(([, v]) => v > 0);
+    let html = `
+      <div class="card">
+        <div class="card-info"><h4>🤖 자동화 생산물 처리</h4><p>현재: ${state.autoSell ? '즉시 판매 ON' : '창고 보관 중'}</p></div>
+        <button class="action-btn ${state.autoSell ? 'gold' : ''}" onclick="toggleAutoSell()">${state.autoSell ? '창고 보관' : '자동 판매'}</button>
+      </div>
+    `;
+    if (entries.length) {
+      html += `<button class="action-btn green" onclick="claimAllWarehouse()">📦 창고 전체 수령</button>`;
+      html += entries.map(([k, v]) => `<div class="card"><div class="card-info"><h4>${(ITEMS[k] || CROPS[k] || { emoji: '📦', name: k }).emoji} ${(ITEMS[k] || CROPS[k] || { name: k }).name} x${v}</h4></div></div>`).join('');
+    } else html += '<p style="color:#94a3b8; text-align:center; padding:14px;">창고가 비어 있습니다.</p>';
+    body.innerHTML = html;
+  } else if (tab === 'rating') {
+    const rating = calculateIslandRating(state);
+    const canPrestige = rating >= 5.0;
+    body.innerHTML = `
+      <div class="card" style="flex-direction:column; align-items:flex-start;">
+        <h4>⭐ 현재 섬 평점: ${rating.toFixed(1)} / 5.0</h4>
+        <div class="card-cost">명예 승급 횟수: ${state.prestige}회 · 승급 보너스: 💰 ${2000 * (state.prestige + 1)}G</div>
+        <button class="action-btn purple" style="margin-top:10px;" ${!canPrestige ? 'disabled' : ''} onclick="doPrestige()">${canPrestige ? '👑 명예 승급 실행' : '5.0점 달성 시 승급 가능'}</button>
+      </div>
+    `;
+  } else if (tab === 'inv') {
+    const itemsList = Object.entries(state.inv).filter(([, v]) => v > 0);
+    const seedsList = Object.entries(state.seeds).filter(([, v]) => v > 0);
+    body.innerHTML = (itemsList.length || seedsList.length) ?
+      seedsList.map(([k, v]) => `<div class="card"><div class="card-info"><h4>${CROPS[k].emoji} ${CROPS[k].name} 씨앗 x${v}</h4></div></div>`).join('') +
+      itemsList.map(([k, v]) => `<div class="card"><div class="card-info"><h4>${(ITEMS[k] || STRUCTURES[k] || { emoji: '📦', name: k }).emoji} ${(ITEMS[k] || STRUCTURES[k] || { name: k }).name} x${v}</h4></div></div>`).join('')
+      : '<p style="color:#94a3b8; text-align:center; padding:16px;">가방이 비어 있습니다.</p>';
+  } else if (tab === 'room_save') {
+    const isHost = state.host === currentUser;
+    body.innerHTML = `
+      <div class="card" style="flex-direction:column; align-items:stretch;">
+        <h4>👑 방 코드: #${state.roomCode} · 방장: ${state.host} ${isHost ? '(내 방)' : '(참여 중)'}</h4>
+        <p style="margin:6px 0;">[Google 시트에 지금 저장]을 누르면 현재 방의 모든 건물, 자원, 일차, 코인 데이터가 시트에 덮어쓰기 저장됩니다.</p>
+        <div class="btn-group-inline" style="margin-top:10px;">
+          <button class="action-btn green" onclick="saveRoomEverywhere(state, true)">☁️ Google 시트에 지금 저장</button>
+          <button class="action-btn gold" onclick="copyRoomCode('${state.roomCode}')">📋 방 코드 복사</button>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function upgradeTool(tKey) {
+  const lv = state.tools[tKey];
+  if (lv >= TOOL_TIERS.length - 1) return;
+  const cost = { wood: 8 + lv * 8 };
+  if (lv >= 2) cost.iron_ore = lv * 3;
+  if (lv >= 3) cost.gold_ore = (lv - 2) * 3;
+  if (lv >= 4) cost.dia_ore = 2;
+  if (lv >= 5) cost.ancient = 2;
+  if (!canAfford(cost)) return;
+  payCost(cost); state.tools[tKey]++;
+  showToast(`⚒️ ${TOOL_NAMES[tKey]} → ${TOOL_TIERS[state.tools[tKey]]} 등급!`);
+  renderModalTab(currentTab); updateHUD();
+}
+
+function upgradeRegen() {
+  const cost = { wood: 15 + (state.regenBonus || 0) * 10, stone: 15 + (state.regenBonus || 0) * 10, coin: 150 + (state.regenBonus || 0) * 180 };
+  if (!canAfford(cost)) return;
+  payCost(cost); state.regenBonus = (state.regenBonus || 0) + 1;
+  showToast(`🌿 생태계 재생성 강화 Lv.${state.regenBonus + 1}!`);
+  renderModalTab(currentTab); updateHUD();
+}
+
+function craftRecipe(rKey) {
+  const r = RECIPES[rKey];
+  if (!canAfford(r.cost)) return;
+  payCost(r.cost); addInv(r.out, r.qty);
+  showToast(`✨ ${r.emoji} ${r.name} 제작 완료!`);
+  renderModalTab(currentTab); renderHotbar(); updateHUD();
+}
+
+function upgradeHouse() {
+  const next = HOUSE_TIERS[state.houseLevel + 1];
+  if (!next || !canAfford(next.cost)) return;
+  payCost(next.cost); state.houseLevel++;
+  state.maxStamina = 100 + next.staminaBonus; state.stamina = state.maxStamina;
+  showToast(`🏰 ${next.name} 증축 완료!`);
+  renderModalTab(currentTab); updateHUD();
+}
+
+function buildStructure(sKey) {
+  const s = STRUCTURES[sKey];
+  if (!canAfford(s.cost)) return;
+  payCost(s.cost); addInv(sKey, 1);
+  showToast(`🏗️ ${s.emoji} ${s.name} 제작 완료!`);
+  renderModalTab(currentTab); renderHotbar(); updateHUD();
+}
+
+function buySeed(cKey, qty) {
+  const total = CROPS[cKey].seedPrice * qty;
+  if (state.coin < total) return;
+  state.coin -= total; state.seeds[cKey] = (state.seeds[cKey] || 0) + qty;
+  showToast(`🌱 ${CROPS[cKey].name} 씨앗 ${qty}개 구매!`);
+  renderModalTab(currentTab); renderHotbar(); updateHUD();
+}
+
+function buyMarketItem(idx) {
+  const m = MARKET_SHOP_ITEMS[idx];
+  if (!m || state.coin < m.price) return;
+  state.coin -= m.price; addInv(m.key, m.qty);
+  showToast(`🛒 ${m.emoji} ${m.name} 구매 완료!`);
+  renderModalTab(currentTab); renderHotbar(); updateHUD();
+}
+
+function sellItem(key, qty) {
+  const actual = Math.min(state.inv[key] || 0, qty);
+  if (actual <= 0) return;
+  const price = ITEMS[key]?.sell || CROPS[key]?.sell || 10;
+  state.inv[key] -= actual; state.coin += price * actual;
+  showToast(`💰 ${actual}개 판매 (+${price * actual}G)`);
+  renderModalTab(currentTab); renderHotbar(); updateHUD();
+}
+
+function toggleAutoSell() { state.autoSell = !state.autoSell; renderModalTab('warehouse'); }
+
+function claimAllWarehouse() {
+  for (const [k, v] of Object.entries(state.autoStorage)) {
+    if (v > 0) {
+      if (CROPS[k]) state.seeds[k] = (state.seeds[k] || 0) + v;
+      else addInv(k, v);
+      state.autoStorage[k] = 0;
+    }
+  }
+  showToast('📦 창고 생산품 수령 완료!');
+  renderModalTab('warehouse'); renderHotbar(); updateHUD();
+}
+
+async function doPrestige() {
+  if (calculateIslandRating(state) < 5.0) return;
+  state.prestige++;
+  state.coin += 2000 * state.prestige;
+  regenerateDailyResources(state, 25);
+  await saveRoomEverywhere(state, true);
+  renderModalTab('rating'); updateHUD();
+}
+
+/* =========================================================
+   9. HUD & 게임 루프
+   ========================================================= */
+function updateHUD() {
+  if (!state) return;
+  const season = SEASONS[Math.floor(((state.day - 1) / 7)) % 4];
+  const hrs = String(Math.floor(state.timeMinutes / 60) % 24).padStart(2, '0');
+  const mins = String(state.timeMinutes % 60).padStart(2, '0');
+  const roleIcon = state.host === currentUser ? '👑' : '👥';
+
+  document.getElementById('hud-day').textContent = `📅 ${state.day}일차 · ${season.icon} ${season.name}`;
+  document.getElementById('hud-weather').textContent = `${state.weather === 'rain' ? '☔' : '☀️'} ${hrs}:${mins}`;
+  document.getElementById('hud-coin').textContent = `💰 ${state.coin.toLocaleString()} G`;
+  document.getElementById('hud-rating').textContent = `⭐ ${calculateIslandRating(state).toFixed(1)}`;
+  document.getElementById('hud-stamina').textContent = `⚡ ${Math.floor(state.stamina)}/${state.maxStamina}`;
+  document.getElementById('hud-room').textContent = `${roleIcon} #${state.roomCode}`;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function gameLoop(ts) {
+  const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+  lastTime = ts;
+  if (state && !activeModal) {
+    updateSimulation(dt);
+    renderScene();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+function updateSimulation(dt) {
+  if (fishingState.active) {
+    fishingState.pos += fishingState.dir * dt * (1.25 + state.tools.rod * 0.1);
+    if (fishingState.pos >= 1) { fishingState.pos = 1; fishingState.dir = -1; }
+    if (fishingState.pos <= 0) { fishingState.pos = 0; fishingState.dir = 1; }
+    document.getElementById('fish-cursor').style.left = (fishingState.pos * 96) + '%';
+  }
+
+  // 30초마다 Google 시트 백그라운드 자동 동기화
+  autoSyncTimer += dt;
+  if (autoSyncTimer >= 30) {
+    autoSyncTimer = 0;
+    saveRoomEverywhere(state, false);
+  }
+
+  state.timeMinutes += dt * 5;
+  const curHour = Math.floor(state.timeMinutes / 60);
+  if (curHour > lastHourTick) { lastHourTick = curHour; runHourlyAutomation(); }
+  if (state.timeMinutes >= 1440) { sleepNextDay(); lastHourTick = Math.floor(state.timeMinutes / 60); return; }
+
+  const speed = 155;
+  const p1 = state.players[0];
+  let dx1 = 0, dy1 = 0;
+  if (keys['KeyW']) dy1 -= 1; if (keys['KeyS']) dy1 += 1;
+  if (keys['KeyA']) dx1 -= 1; if (keys['KeyD']) dx1 += 1;
+  if (joyInput.active) { dx1 += joyInput.x; dy1 += joyInput.y; }
+  movePlayer(p1, dx1, dy1, speed * dt);
+  if (p1.swing > 0) p1.swing = Math.max(0, p1.swing - dt * 5);
+
+  if (state.players[1]) {
+    const p2 = state.players[1];
+    let dx2 = 0, dy2 = 0;
+    if (keys['ArrowUp']) dy2 -= 1; if (keys['ArrowDown']) dy2 += 1;
+    if (keys['ArrowLeft']) dx2 -= 1; if (keys['ArrowRight']) dx2 += 1;
+    movePlayer(p2, dx2, dy2, speed * dt);
+    if (p2.swing > 0) p2.swing = Math.max(0, p2.swing - dt * 5);
+  }
+
+  state.targetTile = getFrontTile(p1);
+  updateHUD();
+}
+
+function movePlayer(p, dx, dy, step) {
+  const len = Math.hypot(dx, dy);
+  if (len < 0.05) return;
+  p.dirX = dx / len; p.dirY = dy / len;
+  const nextX = p.x + p.dirX * step;
+  const nextY = p.y + p.dirY * step;
+  const tx = Math.floor(nextX / TILE_SIZE);
+  const ty = Math.floor(nextY / TILE_SIZE);
+  if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
+    const tile = state.tiles[ty][tx];
+    const obj = state.objects[`${tx},${ty}`];
+    if ((tile === 'grass' || tile === 'sand' || tile === 'dock') && (!obj || obj.type === 'farmland')) {
+      p.x = nextX; p.y = nextY;
+    }
+  }
+}
+
+function renderScene() {
+  const season = SEASONS[Math.floor(((state.day - 1) / 7)) % 4];
+  const p1 = state.players[0];
+  const camX = p1.x - canvas.width / (2 * zoom);
+  const camY = p1.y - canvas.height / (2 * zoom);
+
+  ctx.save();
+  ctx.fillStyle = '#075985';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-camX, -camY);
+
+  for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      const t = state.tiles[y][x];
+      const px = x * TILE_SIZE, py = y * TILE_SIZE;
+      if (t === 'water') ctx.fillStyle = (x + y) % 2 === 0 ? '#0284c7' : '#0369a1';
+      else if (t === 'sand') ctx.fillStyle = '#fde68a';
+      else if (t === 'dock') ctx.fillStyle = '#92400e';
+      else ctx.fillStyle = (x + y) % 2 === 0 ? season.grass : season.grass2;
+      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+    }
+  }
+
+  const hx = state.housePos.x * TILE_SIZE, hy = state.housePos.y * TILE_SIZE, hSize = TILE_SIZE * 2.2;
+  ctx.fillStyle = state.houseLevel >= 4 ? '#f59e0b' : '#b45309';
+  ctx.fillRect(hx, hy, hSize, hSize);
+  ctx.fillStyle = state.houseLevel >= 3 ? '#7c2d12' : '#dc2626';
+  ctx.beginPath();
+  ctx.moveTo(hx - 6, hy + 8); ctx.lineTo(hx + hSize / 2, hy - 22); ctx.lineTo(hx + hSize + 6, hy + 8);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`🏠 ${HOUSE_TIERS[state.houseLevel].name}`, hx + hSize / 2, hy - 26);
+
+  for (const [key, obj] of Object.entries(state.objects)) {
+    const [x, y] = key.split(',').map(Number);
+    const px = x * TILE_SIZE, py = y * TILE_SIZE;
+    if (obj.type === 'farmland') {
+      ctx.fillStyle = obj.watered ? '#451a03' : '#78350f';
+      ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      if (obj.crop) {
+        const cInfo = CROPS[obj.crop];
+        ctx.font = obj.stage >= cInfo.growDays ? '24px sans-serif' : '16px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(obj.stage >= cInfo.growDays ? cInfo.emoji : '🌱', px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+      }
+      continue;
+    }
+    let glyph = '🌲', fontSize = 26;
+    if (obj.type === 'tree') glyph = season.icon === '❄️' ? '🎄' : '🌲';
+    else if (obj.type === 'hard_tree') { glyph = '🌳'; fontSize = 30; }
+    else if (obj.type === 'rock') { glyph = '🪨'; fontSize = 24; }
+    else if (obj.type === 'iron_rock') { glyph = '🪨'; fontSize = 24; }
+    else if (obj.type === 'gold_rock') { glyph = '🪙'; fontSize = 25; }
+    else if (obj.type === 'dia_rock') { glyph = '💎'; fontSize = 25; }
+    else if (obj.type === 'bush') { glyph = '🍒'; fontSize = 20; }
+    else if (STRUCTURES[obj.type]) { glyph = STRUCTURES[obj.type].emoji; fontSize = 26; }
+
+    ctx.font = `${fontSize}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(glyph, px + TILE_SIZE / 2, py + TILE_SIZE / 2 + 1);
+  }
+
+  if (state.targetTile) {
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(state.targetTile.x * TILE_SIZE + 2, state.targetTile.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  }
+
+  for (const p of state.players) {
+    ctx.save(); ctx.translate(p.x, p.y);
+    if (p.swing > 0) ctx.rotate(Math.sin(p.swing * Math.PI) * 0.45);
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(p.name, 0, -18);
+    ctx.restore();
+  }
+
+  const isNight = state.timeMinutes >= 1140 || state.timeMinutes < 360;
+  if (isNight || state.weather === 'rain') {
+    ctx.fillStyle = isNight ? 'rgba(15, 23, 42, 0.34)' : 'rgba(56, 189, 248, 0.12)';
+    ctx.fillRect(camX, camY, canvas.width / zoom, canvas.height / zoom);
+  }
+  ctx.restore();
+}
+</script>
+</body>
+</html>
