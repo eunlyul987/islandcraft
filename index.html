@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>아일랜드 크래프트</title>
+<title>아일랜드 크래프트 : Google 시트 클라우드 저장 · 멀티 방장</title>
 <style>
   :root {
     --panel-bg: rgba(15, 23, 42, 0.92);
@@ -45,7 +45,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    z-index: 100;
+    z-index: 50;
     padding: 16px;
     overflow-y: auto;
   }
@@ -364,7 +364,7 @@
     display: none;
     align-items: center;
     justify-content: center;
-    z-index: 60;
+    z-index: 80;
     padding: 16px;
   }
   .modal-backdrop.open { display: flex; }
@@ -481,7 +481,7 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
-    z-index: 80;
+    z-index: 95;
     opacity: 0;
     transition: opacity 0.2s;
     pointer-events: none;
@@ -636,7 +636,7 @@
 /* =========================================================
    1. Google 시트 웹 앱 URL 설정 (여기에 배포 URL을 직접 넣으세요)
    ========================================================= */
-const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzSp6zdNKYNivm2Xr6MC-7EK1cGsxv8C3_KLM1vL94r93XxNbalIYrKrDI4m9Y3prAttA/exec"; // 예: "https://script.google.com/macros/s/AKfycb.../exec"
+const DEFAULT_GOOGLE_SHEET_URL = ""; // 예: "https://script.google.com/macros/s/AKfycb.../exec"
 
 const MAP_W = 44;
 const MAP_H = 34;
@@ -680,7 +680,7 @@ const MARKET_SHOP_ITEMS = [
   { key: 'wood', name: '목재 5개', emoji: '🪵', price: 35, qty: 5, desc: '건축과 공방 제작의 기본 목재' },
   { key: 'hardwood', name: '단단한 원목 3개', emoji: '🌳', price: 65, qty: 3, desc: '고급 목재 가공 및 건축용' },
   { key: 'stone', name: '돌덩이 5개', emoji: '🪨', price: 40, qty: 5, desc: '벽돌과 기초 설비 재료' },
-  { key: 'iron_ore', name: '철광석 3개', emoji: '🪨', price: 75, qty: 3, desc: '철 주괴와 자동화 기계 핵심 광석' },
+  { key: 'iron_ore', name: '철광석 3개', emoji: '⛓️', price: 75, qty: 3, desc: '철 주괴와 자동화 기계 핵심 광석' },
   { key: 'gold_ore', name: '금광석 2개', emoji: '🪙', price: 130, qty: 2, desc: '고급 설비 및 별장 건설 재료' },
   { key: 'dia_ore', name: '다이아 원석 1개', emoji: '💎', price: 180, qty: 1, desc: '세공 다이아 및 정밀 기어 재료' },
   { key: 'ancient', name: '고대 파편 1개', emoji: '🏺', price: 420, qty: 1, desc: '전설 등급 제작 및 제단 건설용 유물' },
@@ -693,7 +693,7 @@ const ITEMS = {
   wood:       { name: '목재', emoji: '🪵', sell: 7 },
   hardwood:   { name: '단단한 원목', emoji: '🌳', sell: 20 },
   stone:      { name: '돌덩이', emoji: '🪨', sell: 8 },
-  iron_ore:   { name: '철광석', emoji: '🪨', sell: 24 },
+  iron_ore:   { name: '철광석', emoji: '⛓️', sell: 24 },
   gold_ore:   { name: '금광석', emoji: '🪙', sell: 60 },
   dia_ore:    { name: '다이아 원석', emoji: '💎', sell: 150 },
   ancient:    { name: '고대 파편', emoji: '🏺', sell: 340 },
@@ -824,12 +824,10 @@ async function saveRoomEverywhere(roomState, showMsg = false) {
   if (!roomState || !roomState.roomCode) return;
   roomState.updatedAt = new Date().toLocaleString('ko-KR');
 
-  // 1) 로컬 캐시 저장
   const rooms = getLocalRooms();
   rooms[roomState.roomCode] = roomState;
   localStorage.setItem(STORAGE_KEYS.ROOMS, JSON.stringify(rooms));
 
-  // 2) Google 시트에 전체 상태 JSON 포함 영구 저장
   const res = await postToGoogleSheet('save_room', {
     roomCode: roomState.roomCode,
     host: roomState.host,
@@ -943,17 +941,7 @@ async function startSingleIsland() {
 }
 
 function openJoinRoomModal() {
-  activeModal = 'joinroom';
-  document.getElementById('modal-backdrop').classList.add('open');
-  document.getElementById('modal-title').textContent = '🔑 방 코드로 입장 / 이어하기';
-  document.getElementById('modal-tabs').innerHTML = '';
-  document.getElementById('modal-body').innerHTML = `
-    <div class="card" style="flex-direction:column; align-items:stretch;">
-      <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">Google 시트에 저장된 6자리 방 코드를 입력하세요.</p>
-      <input type="text" class="url-box" id="join-code-input" placeholder="예: A7K9M2" maxlength="10" style="text-transform:uppercase; margin-bottom:10px;">
-      <button class="action-btn green" onclick="joinRoomByCode(document.getElementById('join-code-input').value)">방 불러오기 & 입장</button>
-    </div>
-  `;
+  openModal('joinroom');
 }
 
 async function joinRoomByCode(rawCode) {
@@ -963,7 +951,6 @@ async function joinRoomByCode(rawCode) {
 
   let loadedState = null;
 
-  // 1) Google 시트에서 최신 전체 데이터 조회
   if (getSheetUrl()) {
     const res = await getFromGoogleSheet({ action: 'load_room', roomCode: code });
     if (res && res.ok && res.stateJson) {
@@ -971,7 +958,6 @@ async function joinRoomByCode(rawCode) {
     }
   }
 
-  // 2) 시트에 없거나 오프라인이면 로컬 캐시 확인
   if (!loadedState) {
     const localRooms = getLocalRooms();
     if (localRooms[code] && localRooms[code].tiles) {
@@ -993,19 +979,7 @@ async function joinRoomByCode(rawCode) {
 }
 
 function openSheetConfigModal() {
-  activeModal = 'sheet';
-  document.getElementById('modal-backdrop').classList.add('open');
-  document.getElementById('modal-title').textContent = '📊 Google 시트 데이터베이스 URL 설정';
-  document.getElementById('modal-tabs').innerHTML = '';
-  document.getElementById('modal-body').innerHTML = `
-    <div class="card" style="flex-direction:column; align-items:stretch;">
-      <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">Apps Script 웹 앱 배포 URL을 입력하면 방문자 수, 로그인, 방 목록, 모든 섬 데이터가 Google 시트에 저장됩니다.</p>
-      <input type="text" class="url-box" id="sheet-url-input" value="${getSheetUrl()}" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:10px;">
-      <div class="btn-group-inline">
-        <button class="action-btn green" onclick="saveSheetUrl()">URL 저장 및 시트 동기화</button>
-      </div>
-    </div>
-  `;
+  openModal('sheet');
 }
 
 async function saveSheetUrl() {
@@ -1586,7 +1560,6 @@ async function sleepNextDay() {
   updateHUD();
   if (activeModal) renderModalTab(currentTab);
 
-  // 매일 아침 Google 시트에 자동 저장
   saveRoomEverywhere(state, false);
 
   const rating = calculateIslandRating(state);
@@ -1599,14 +1572,53 @@ async function sleepNextDay() {
 }
 
 /* =========================================================
-   8. 모달 UI
+   8. 모달 UI (로비 창 임시 숨김/복원 포함)
    ========================================================= */
 function openModal(type, defaultTab) {
   activeModal = type;
+  const authScreen = document.getElementById('auth-screen');
+  if (authScreen && authScreen.style.display !== 'none') {
+    authScreen.style.display = 'none';
+  }
+
   const backdrop = document.getElementById('modal-backdrop');
   const title = document.getElementById('modal-title');
   const tabs = document.getElementById('modal-tabs');
   backdrop.classList.add('open');
+
+  if (type === 'joinroom') {
+    title.textContent = '🔑 방 코드로 입장 / 이어하기';
+    tabs.innerHTML = '';
+    document.getElementById('modal-body').innerHTML = `
+      <div class="card" style="flex-direction:column; align-items:stretch;">
+        <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">Google 시트에 저장된 6자리 방 코드를 입력하세요.</p>
+        <input type="text" class="url-box" id="join-code-input" placeholder="예: A7K9M2" maxlength="10" style="text-transform:uppercase; margin-bottom:10px;">
+        <div class="btn-group-inline">
+          <button class="action-btn green" onclick="joinRoomByCode(document.getElementById('join-code-input').value)">방 불러오기 & 입장</button>
+          <button class="action-btn" onclick="closeModal()">취소</button>
+        </div>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('join-code-input')?.focus(), 50);
+    return;
+  }
+
+  if (type === 'sheet') {
+    title.textContent = '📊 Google 시트 데이터베이스 URL 설정';
+    tabs.innerHTML = '';
+    document.getElementById('modal-body').innerHTML = `
+      <div class="card" style="flex-direction:column; align-items:stretch;">
+        <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">Apps Script 웹 앱 배포 URL을 입력하면 방문자 수, 로그인, 방 목록, 모든 섬 데이터가 Google 시트에 저장됩니다.</p>
+        <input type="text" class="url-box" id="sheet-url-input" value="${getSheetUrl()}" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:10px;">
+        <div class="btn-group-inline">
+          <button class="action-btn green" onclick="saveSheetUrl()">URL 저장 및 시트 동기화</button>
+          <button class="action-btn" onclick="closeModal()">취소</button>
+        </div>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('sheet-url-input')?.focus(), 50);
+    return;
+  }
 
   if (type === 'craft') {
     title.textContent = '🔨 도구 강화 · 제련 · 요리 & 재생성';
@@ -1646,8 +1658,12 @@ function openModal(type, defaultTab) {
 function closeModal() {
   activeModal = null;
   document.getElementById('modal-backdrop').classList.remove('open');
-  renderHotbar();
-  updateHUD();
+  if (!state) {
+    document.getElementById('auth-screen').style.display = 'flex';
+  } else {
+    renderHotbar();
+    updateHUD();
+  }
 }
 
 function canAfford(cost) {
@@ -1974,14 +1990,13 @@ function updateSimulation(dt) {
     document.getElementById('fish-cursor').style.left = (fishingState.pos * 96) + '%';
   }
 
-  // 30초마다 Google 시트 백그라운드 자동 동기화
   autoSyncTimer += dt;
   if (autoSyncTimer >= 30) {
     autoSyncTimer = 0;
     saveRoomEverywhere(state, false);
   }
 
-  state.timeMinutes += dt * 5;
+  state.timeMinutes += dt * 15;
   const curHour = Math.floor(state.timeMinutes / 60);
   if (curHour > lastHourTick) { lastHourTick = curHour; runHourlyAutomation(); }
   if (state.timeMinutes >= 1440) { sleepNextDay(); lastHourTick = Math.floor(state.timeMinutes / 60); return; }
@@ -2077,7 +2092,7 @@ function renderScene() {
     if (obj.type === 'tree') glyph = season.icon === '❄️' ? '🎄' : '🌲';
     else if (obj.type === 'hard_tree') { glyph = '🌳'; fontSize = 30; }
     else if (obj.type === 'rock') { glyph = '🪨'; fontSize = 24; }
-    else if (obj.type === 'iron_rock') { glyph = '🪨'; fontSize = 24; }
+    else if (obj.type === 'iron_rock') { glyph = '⛓️'; fontSize = 24; }
     else if (obj.type === 'gold_rock') { glyph = '🪙'; fontSize = 25; }
     else if (obj.type === 'dia_rock') { glyph = '💎'; fontSize = 25; }
     else if (obj.type === 'bush') { glyph = '🍒'; fontSize = 20; }
